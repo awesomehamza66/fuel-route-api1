@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Fuel Route Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; }
+    #map { height: 85vh; width: 100%; }
+    .panel { padding: 10px; }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <form method="get">
+      <input type="text" name="start" placeholder="Start" value="{{ start }}">
+      <input type="text" name="finish" placeholder="Finish" value="{{ finish }}">
+      <button type="submit">Plan Route</button>
+    </form>
+    {% if error %}<p style="color:red">{{ error }}</p>{% endif %}
+    <div id="summary"></div>
+  </div>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map').setView([39.5, -98.35], 4);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const planData = {{plan_json|safe}};
+
+    if (planData) {
+      const latlngs = planData.route_geometry.coordinates.map(c => [c[1], c[0]]);
+      const line = L.polyline(latlngs, {color: 'blue'}).addTo(map);
+      map.fitBounds(line.getBounds());
+
+      L.marker([planData.start.lat, planData.start.lon])
+        .addTo(map).bindPopup("Start: " + planData.start.resolved);
+      L.marker([planData.finish.lat, planData.finish.lon])
+        .addTo(map).bindPopup("Finish: " + planData.finish.resolved);
+
+      planData.fuel_stops.forEach(stop => {
+        L.circleMarker([stop.latitude, stop.longitude], {radius: 6, color: 'orange'})
+          .addTo(map)
+          .bindPopup(stop.name + "<br>$" + stop.price_per_gallon + "/gal");
+      });
+    }
+    document.getElementById('summary').innerHTML =
+  `<b>${planData.distance_miles} miles</b> &middot; ` +
+  `~${planData.duration_hours} hrs &middot; ` +
+  `${planData.fuel_stops.length} fuel stop(s) &middot; ` +
+  `<b>Total fuel cost: $${planData.total_fuel_cost_usd.toFixed(2)}</b>`;
+  </script>
+</body>
+</html>
